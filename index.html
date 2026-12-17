@@ -126,14 +126,35 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;bac
 .sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .15s}
 .sw[aria-checked=true]{background:var(--acc)}
 .sw[aria-checked=true]::after{left:23px}
-#confirm{display:none;position:sticky;top:61px;z-index:2;margin:0;padding:10px 14px;background:var(--acc);color:#fff;font-size:14px;align-items:center;gap:8px;flex-wrap:wrap}
-#confirm.on{display:flex}
-#confirm span{flex:1}
-#confirm button{min-height:36px;padding:0 12px;border-radius:8px;background:rgba(255,255,255,.2);color:#fff}
-#confirm button.y{background:#fff;color:var(--acc)}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--panel);padding:10px 16px;border-radius:10px;font-size:14px;max-width:min(92vw,520px);z-index:20;display:none}
 #toast.on{display:block}
-@media (max-width:899px){aside{border-left:0}#confirm{top:61px}}
+@media (max-width:899px){aside{border-left:0}}
+details.lg{margin-bottom:6px}
+details.lg>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;min-height:36px;font-size:14px;font-weight:600;color:var(--mute)}
+details.lg>summary::-webkit-details-marker{display:none}
+details.lg>summary::before{content:"";width:6px;height:6px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(-45deg);margin:0 4px}
+details.lg[open]>summary::before{transform:rotate(45deg)}
+details.lg>summary .gren{margin-left:auto;font-weight:500;display:none}
+.editing details.lg>summary .gren{display:inline-flex}
+.editing .ch{padding-left:36px}
+.editing .ch::before{content:"";position:absolute;left:12px;top:50%;width:16px;height:16px;margin-top:-8px;border:2px solid var(--mute);border-radius:4px;box-sizing:border-box}
+.editing .ch.on{background:var(--chip);color:var(--ink)}
+.editing .ch.pick{outline:2px solid var(--acc);background:var(--chip);color:var(--ink)}
+.editing .ch.pick::before{background:var(--acc);border-color:var(--acc)}
+.editing #lutNone{display:none}
+.actbar{position:sticky;bottom:0;z-index:2;display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:10px 0;background:var(--panel);border-top:1px solid var(--line);margin-bottom:8px}
+.actbar span{flex:1 0 100%;font-size:14px;font-weight:600}
+.actbar .btn{min-height:40px;padding:0 12px;font-size:14px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;place-items:center;z-index:30;padding:16px}
+.modal.on{display:grid}
+.modal .card{border-radius:16px;width:min(420px,100%);max-height:86vh;overflow:auto}
+.row2.end{justify-content:flex-end;margin-top:14px}
+.row2.end .btn{min-width:96px;justify-content:center}
+#dlgBody input[type=text]{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--bg);font-size:16px}
+#dlgBody .chips{margin:10px 0 0}
+#dlgBody .ck{display:flex;gap:8px;align-items:center;font-size:14px;margin-top:12px}
+#dlgBody .ck input{width:20px;height:20px;accent-color:var(--acc)}
+#dlgBody ul{margin:8px 0 0;padding-left:18px;font-size:13px;color:var(--mute);max-height:140px;overflow:auto}
 .sel{min-height:40px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:0 8px;font-size:14px;width:100%}
 #spaceRow{grid-template-columns:7.2em minmax(0,1fr) 0}
 textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--bg);font:inherit;font-size:16px;resize:vertical;margin-bottom:8px}
@@ -148,7 +169,6 @@ textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px
     <span class="sp"></span>
     <button class="btn" id="resetBtn">초기화</button>
   </div>
-  <div id="confirm" role="alertdialog"><span id="cfTxt"></span><button class="y" id="cfYes">삭제</button><button id="cfNo">취소</button></div>
 
   <section class="sec" id="presetSec">
     <h2>프리셋 <small id="storeTxt">저장소 확인 중…</small></h2>
@@ -174,10 +194,18 @@ textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px
 
   <section class="sec" id="lutSec">
     <h2>LUT <small id="lutTxt">사용 안 함</small></h2>
-    <div class="chips" id="lutChips"></div>
+    <div class="chips" id="lutNone"></div>
+    <div id="lutList"></div>
+    <div id="lutAct" class="actbar" hidden>
+      <span id="lutSelTxt">선택 0개</span>
+      <button class="btn" id="laAll">모두 선택</button>
+      <button class="btn" id="laRen">이름 변경</button>
+      <button class="btn" id="laGrp">그룹 지정</button>
+      <button class="btn pri" id="laDel">삭제</button>
+    </div>
     <div class="row2">
-      <label class="btn" for="lutIn">.cube 불러오기</label>
-      <input id="lutIn" type="file" accept=".cube,.CUBE,.png,.PNG,text/plain,image/png" hidden>
+      <label class="btn" for="lutIn">LUT 추가 (여러 개 가능)</label>
+      <input id="lutIn" type="file" accept=".cube,.CUBE,.png,.PNG,text/plain,image/png" multiple hidden>
       <button class="link" id="lutEdit">LUT 정리</button>
     </div>
     <div id="lutCtl"></div>
@@ -255,6 +283,14 @@ textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px
     <div class="row2"><button class="btn pri" id="rdShare" style="flex:1">사진 앱·공유로 저장</button><button class="btn" id="rdDl">파일로 다운로드</button><button class="btn" id="rdClose">닫기</button></div>
   </div>
 </div>
+<div id="dlg" class="modal" role="dialog" aria-modal="true" aria-labelledby="dlgT">
+  <div class="card">
+    <h2 id="dlgT"></h2>
+    <p class="note" id="dlgMsg"></p>
+    <div id="dlgBody"></div>
+    <div class="row2 end"><button class="btn" id="dlgNo">취소</button><button class="btn pri" id="dlgOk">확인</button></div>
+  </div>
+</div>
 <div id="toast" role="status" aria-live="polite"></div>
 
 <script type="module">
@@ -318,10 +354,28 @@ function busy(on, txt, p) {
   if (txt) $('busyTxt').textContent = txt;
   $('busyBar').style.width = Math.round((p || 0) * 100) + '%';
 }
-let cfYes = null;
-function confirmBar(txt, yesTxt, fn) { $('cfTxt').textContent = txt; $('cfYes').textContent = yesTxt; cfYes = fn; $('confirm').classList.add('on'); }
-$('cfNo').onclick = () => { $('confirm').classList.remove('on'); cfYes = null; };
-$('cfYes').onclick = () => { $('confirm').classList.remove('on'); const f = cfYes; cfYes = null; f && f(); };
+/* ---------- 가운데 팝업 ---------- */
+let dlgDone = null;
+function dialog({ title, msg = '', body = '', ok = '확인', cancel = '취소', onOpen, onOk }) {
+  if (dlgDone) dlgDone(false);
+  $('dlgT').textContent = title; $('dlgMsg').textContent = msg; $('dlgMsg').hidden = !msg;
+  $('dlgBody').innerHTML = body; $('dlgOk').textContent = ok; $('dlgNo').textContent = cancel;
+  $('dlg').classList.add('on');
+  if (onOpen) onOpen($('dlgBody'));
+  const first = $('dlgBody').querySelector('input[type=text]');
+  (first || $('dlgOk')).focus(); if (first) first.select();
+  return new Promise(res => {
+    dlgDone = v => { dlgDone = null; $('dlg').classList.remove('on'); res(v); };
+    $('dlgOk').onclick = () => { const v = onOk ? onOk($('dlgBody')) : true; if (v !== undefined) dlgDone(v); };
+    $('dlgNo').onclick = () => dlgDone(false);
+  });
+}
+$('dlg').addEventListener('click', e => { if (e.target === $('dlg') && dlgDone) dlgDone(false); });
+$('dlg').addEventListener('keydown', e => {
+  if (e.key === 'Escape' && dlgDone) dlgDone(false);
+  if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.type === 'text') $('dlgOk').click();
+});
+const askDelete = msg => dialog({ title: '삭제하시겠습니까?', msg, ok: '확인', cancel: '취소' });
 
 /* ---------- 슬라이더 ---------- */
 const HUE_TRK = 'linear-gradient(90deg,#f33,#fa3,#ff3,#3f3,#3ff,#33f,#f3f,#f33)';
@@ -370,7 +424,7 @@ function syncUI() {
     b.style.boxShadow = nz ? 'inset 0 0 0 3px rgba(255,255,255,.85)' : '';
   }
   $('bwSw').setAttribute('aria-checked', !!st.P.bw);
-  $('lutTxt').textContent = st.P.lut ? st.P.lut.name : '사용 안 함';
+  $('lutTxt').textContent = st.P.lut ? lutName(st.P.lut) : '사용 안 함';
   $('lutCtl').style.display = st.P.lut ? '' : 'none';
   $('spaceRow').style.display = st.P.lut ? '' : 'none';
   $('lutSpace').value = st.P.lutSpace || '709';
@@ -467,7 +521,7 @@ async function applyPreset(p) {
 }
 $('strip').onclick = e => {
   const d = e.target.closest('[data-del]');
-  if (d) { e.stopPropagation(); const p = st.user.find(x => x.id === d.dataset.del); if (p) confirmBar('"' + p.name + '" 프리셋을 지울까요?', '삭제', () => deletePreset(p)); return; }
+  if (d) { e.stopPropagation(); const p = st.user.find(x => x.id === d.dataset.del); if (p) askDelete('"' + p.name + '" 프리셋을 지워요.').then(y => y && deletePreset(p)); return; }
   const b = e.target.closest('.pc'); if (!b) return;
   const p = allPresets().find(x => x.id === b.dataset.id); if (p) applyPreset(p);
 };
@@ -496,14 +550,37 @@ async function deletePreset(p) {
 }
 
 /* ---------- LUT ---------- */
+const NOGROUP = '미분류';
+const lutName = ref => { const l = ref && st.luts.find(x => x.id === ref.id); return l ? l.name : (ref ? ref.name : ''); };
+const groupsOf = () => [...new Set(st.luts.map(l => l.group || '').filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ko', { numeric: true }));
+st.selL = new Set();
+st.closedG = new Set((() => { try { return JSON.parse(localStorage.getItem('rcl-closed') || '[]'); } catch (e) { return []; } })());
 function renderLutChips() {
   const cur = st.P.lut && st.P.lut.id;
-  $('lutChips').innerHTML = `<button class="ch${!cur ? ' on' : ''}" data-lut="">없음</button>` +
-    st.luts.map(l => `<button class="ch${l.id === cur ? ' on' : ''}" data-lut="${esc(l.id)}">${esc(l.name)}<b class="del" data-ldel="${esc(l.id)}" role="button" aria-label="${esc(l.name)} 삭제">×</b></button>`).join('');
+  $('lutNone').innerHTML = `<button class="ch${!cur ? ' on' : ''}" data-lut="">없음</button>`;
+  const gs = groupsOf(), order = gs.concat(st.luts.some(l => !l.group) ? [''] : []);
+  const one = order.length === 1 && !order[0];
+  $('lutList').innerHTML = order.map(g => {
+    const items = st.luts.filter(l => (l.group || '') === g);
+    const chips = items.map(l => `<button class="ch${l.id === cur ? ' on' : ''}${st.selL.has(l.id) ? ' pick' : ''}" data-lut="${esc(l.id)}" title="${esc(l.name)}">${esc(l.name)}</button>`).join('');
+    if (one) return `<div class="chips">${chips}</div>`;
+    const open = !st.closedG.has(g) || items.some(l => l.id === cur);
+    return `<details class="lg" data-g="${esc(g)}"${open ? ' open' : ''}><summary>${esc(g || NOGROUP)} · ${items.length}${g ? `<button class="link gren" data-gren="${esc(g)}">그룹 이름 변경</button>` : ''}</summary><div class="chips">${chips}</div></details>`;
+  }).join('');
   $('lutSec').classList.toggle('editing', st.editL);
   $('lutEdit').style.display = st.luts.length ? '' : 'none';
   $('lutEdit').textContent = st.editL ? '정리 끝내기' : 'LUT 정리';
+  $('lutAct').hidden = !st.editL;
+  const n = st.selL.size;
+  $('lutSelTxt').textContent = n ? '선택 ' + n + '개' : 'LUT를 눌러 선택하세요';
+  $('laRen').disabled = n !== 1; $('laGrp').disabled = !n; $('laDel').disabled = !n;
+  $('laAll').textContent = n && n === st.luts.length ? '선택 해제' : '모두 선택';
 }
+$('lutList').addEventListener('toggle', e => {
+  const d = e.target; if (!d.matches || !d.matches('details.lg')) return;
+  const g = d.dataset.g; d.open ? st.closedG.delete(g) : st.closedG.add(g);
+  try { localStorage.setItem('rcl-closed', JSON.stringify([...st.closedG])); } catch (err) { }
+}, true);
 async function ensureLut(ref) {
   if (!ref || !ref.id) return false;
   if (st.lutLoaded.has(ref.id)) return true;
@@ -513,30 +590,71 @@ async function ensureLut(ref) {
     st.lutLoaded.add(ref.id); return true;
   } catch (e) { return false; }
 }
-$('lutChips').onclick = async e => {
-  const d = e.target.closest('[data-ldel]');
-  if (d) {
-    e.stopPropagation();
-    const l = st.luts.find(x => x.id === d.dataset.ldel);
-    if (l) confirmBar('"' + l.name + '" LUT를 보관함에서 지울까요? 이 LUT를 쓰는 프리셋은 LUT 없이 적용돼요.', '삭제', () => deleteLut(l));
-    return;
-  }
-  const b = e.target.closest('[data-lut]'); if (!b) return;
-  const id = b.dataset.lut;
-  if (!id) { st.P.lut = null; }
+async function useLut(l) {
+  if (!l) { st.P.lut = null; }
   else {
-    const l = st.luts.find(x => x.id === id);
     if (!(await ensureLut(l))) { toast('LUT를 불러오지 못했어요.'); return; }
     st.P.lut = { id: l.id, name: l.name, where: l.where, space: l.space || '709' };
     st.P.lutSpace = l.space || '709';
   }
   st.modified = true; commit(); syncUI(); schedule();
+}
+$('lutNone').onclick = e => { if (e.target.closest('[data-lut]')) useLut(null); };
+$('lutList').onclick = async e => {
+  const gr = e.target.closest('[data-gren]');
+  if (gr) { e.preventDefault(); e.stopPropagation(); renameGroup(gr.dataset.gren); return; }
+  const b = e.target.closest('[data-lut]'); if (!b) return;
+  const l = st.luts.find(x => x.id === b.dataset.lut); if (!l) return;
+  if (st.editL) { st.selL.has(l.id) ? st.selL.delete(l.id) : st.selL.add(l.id); renderLutChips(); return; }
+  useLut(l);
 };
-$('lutEdit').onclick = () => { st.editL = !st.editL; renderLutChips(); };
+$('lutEdit').onclick = () => { st.editL = !st.editL; st.selL.clear(); renderLutChips(); };
+$('laAll').onclick = () => { if (st.selL.size === st.luts.length) st.selL.clear(); else st.luts.forEach(l => st.selL.add(l.id)); renderLutChips(); };
+$('laRen').onclick = async () => {
+  const l = st.luts.find(x => st.selL.has(x.id)); if (!l) return;
+  const name = await dialog({ title: 'LUT 이름 변경', body: `<input type="text" id="dlgIn" maxlength="60" value="${esc(l.name)}" aria-label="새 이름">`, ok: '저장',
+    onOk: b => { const v = b.querySelector('#dlgIn').value.trim(); if (!v) { b.querySelector('#dlgIn').focus(); return undefined; } return v; } });
+  if (!name || name === l.name) return;
+  try { await Store.updateLut(l, { name }); l.name = name; if (st.P.lut && st.P.lut.id === l.id) st.P.lut.name = name; syncUI(); toast('이름을 바꿨어요.'); }
+  catch (e) { toast('이름을 바꾸지 못했어요: ' + e.message); }
+};
+function groupBody(cur, extra) {
+  const gs = groupsOf();
+  return `<input type="text" id="dlgIn" maxlength="30" value="${esc(cur || '')}" placeholder="그룹 이름 (비우면 ${NOGROUP})" aria-label="그룹 이름">` +
+    (gs.length ? `<div class="chips">${gs.map(g => `<button class="ch" data-pick="${esc(g)}">${esc(g)}</button>`).join('')}</div>` : '') + (extra || '');
+}
+const pickGroup = b => b.addEventListener('click', e => { const c = e.target.closest('[data-pick]'); if (c) { b.querySelector('#dlgIn').value = c.dataset.pick; b.querySelector('#dlgIn').focus(); } });
+$('laGrp').onclick = async () => {
+  const sel = st.luts.filter(l => st.selL.has(l.id)); if (!sel.length) return;
+  const common = sel.every(l => (l.group || '') === (sel[0].group || '')) ? sel[0].group || '' : '';
+  const g = await dialog({ title: '그룹 지정', msg: '선택한 LUT ' + sel.length + '개를 넣을 그룹을 고르거나 새로 입력하세요.', body: groupBody(common), ok: '저장', onOpen: pickGroup,
+    onOk: b => b.querySelector('#dlgIn').value.trim() });
+  if (g === false) return;
+  try {
+    for (const l of sel) if ((l.group || '') !== g) { await Store.updateLut(l, { group: g }); l.group = g; }
+    st.closedG.delete(g); st.selL.clear(); renderLutChips(); toast((g || NOGROUP) + ' 그룹으로 옮겼어요.');
+  } catch (e) { toast('그룹을 바꾸지 못했어요: ' + e.message); }
+};
+async function renameGroup(g) {
+  const ng = await dialog({ title: '그룹 이름 변경', body: `<input type="text" id="dlgIn" maxlength="30" value="${esc(g)}" aria-label="새 그룹 이름">`, ok: '저장',
+    onOk: b => b.querySelector('#dlgIn').value.trim() });
+  if (ng === false || ng === g) return;
+  try { for (const l of st.luts.filter(x => (x.group || '') === g)) { await Store.updateLut(l, { group: ng }); l.group = ng; } renderLutChips(); }
+  catch (e) { toast('그룹 이름을 바꾸지 못했어요: ' + e.message); }
+}
+$('laDel').onclick = async () => {
+  const sel = st.luts.filter(l => st.selL.has(l.id)); if (!sel.length) return;
+  const msg = (sel.length === 1 ? '"' + sel[0].name + '"' : 'LUT ' + sel.length + '개') + '를 보관함에서 지워요. 이 LUT를 쓰는 프리셋은 LUT 없이 적용돼요.';
+  if (!(await askDelete(msg))) return;
+  let n = 0;
+  for (const l of sel) { if (await deleteLut(l, true)) n++; }
+  st.selL.clear(); if (!st.luts.length) st.editL = false;
+  syncUI(); refreshThumbs(); toast('LUT ' + n + '개를 지웠어요.');
+};
 $('lutSpace').onchange = async () => {
   const v = $('lutSpace').value; st.P.lutSpace = v; if (st.P.lut) st.P.lut.space = v;
   const l = st.P.lut && st.luts.find(x => x.id === st.P.lut.id);
-  if (l && l.space !== v) { l.space = v; try { await Store.setLutSpace(l, v); } catch (e) { } }
+  if (l && l.space !== v) { l.space = v; try { await Store.updateLut(l, { space: v }); } catch (e) { } }
   st.modified = true; commit(); schedule();
 };
 function detectSpace(s) {
@@ -570,42 +688,83 @@ async function haldToCube(f) {
   }
   return out.join('\n') + '\n';
 }
+function tidyNames(names) {
+  const pretty = n => n.replace(/_+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (names.length < 2) return names.map(pretty);
+  let p = 0; const a = names[0];
+  while (p < a.length && names.every(n => n[p] === a[p])) p++;
+  while (p > 0 && !/[_\- .]/.test(a[p - 1])) p--;
+  let q = 0;
+  while (q < a.length - p && names.every(n => n.length - q - 1 >= p && n[n.length - 1 - q] === a[a.length - 1 - q])) q++;
+  while (q > 0 && !/[_\- .]/.test(a[a.length - q])) q--;
+  const cut = names.map(n => n.slice(p, n.length - q).replace(/^[_\- .]+|[_\- .]+$/g, ''));
+  return (cut.every(n => n.length >= 2) ? cut : names).map(pretty);
+}
 $('lutIn').onchange = async e => {
-  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-  if (f.size > 30 * 1024 * 1024) { toast('LUT 파일이 너무 커요 (30MB 이하).'); return; }
-  const isPng = /\.png$/i.test(f.name) || f.type === 'image/png';
-  const name = f.name.replace(/\.(cube|png)$/i, '').slice(0, 60) || 'LUT';
-  let text;
-  try { text = isPng ? await haldToCube(f) : await f.text(); }
-  catch (err) { toast('LUT를 읽지 못했어요: ' + err.message, 5000); return; }
-  const tmp = 'tmp-' + Date.now();
-  let info;
-  try { info = await call({ type: 'lut', key: tmp, text }); }
-  catch (err) { toast('LUT를 읽지 못했어요: ' + err.message, 5000); return; }
-  st.lutLoaded.add(tmp);
-  const space = detectSpace(f.name + ' ' + (info.title || ''));
-  let ref = { id: tmp, name, where: 'tmp', space };
-  try {
-    await Store.ready;
-    const dup = st.luts.find(l => l.name === name && l.size === f.size);
-    const rec = dup || await Store.saveLut(name, text, f.size, space);
-    if (!dup) st.luts.push(rec);
-    await call({ type: 'lut', key: rec.id, text }); st.lutLoaded.add(rec.id);
-    call({ type: 'lut', key: tmp, drop: true }); st.lutLoaded.delete(tmp);
-    ref = { id: rec.id, name: rec.name, where: rec.where, space: rec.space || space };
-    toast('"' + name + '" LUT를 보관함에 저장하고 적용했어요.' + (ref.space !== '709' ? ' 입력 방식: ' + $('lutSpace').querySelector(`option[value="${ref.space}"]`).textContent : ''), 5000);
-  } catch (err) { toast('LUT는 적용했지만 보관함에 저장하지 못했어요: ' + err.message, 5000); }
-  st.P.lut = ref; st.P.lutSpace = ref.space; st.P.lutAmt = 100; st.modified = true;
-  commit(); syncUI(); schedule();
+  const files = [...e.target.files]; e.target.value = ''; if (!files.length) return;
+  const big = files.filter(f => f.size > 30 * 1024 * 1024);
+  const list = files.filter(f => f.size <= 30 * 1024 * 1024);
+  if (big.length) toast('30MB가 넘는 파일 ' + big.length + '개는 건너뛰었어요.');
+  if (!list.length) return;
+  const base = list.map(f => f.name.replace(/\.(cube|png)$/i, ''));
+  const tidy = tidyNames(base);
+  let group = '', useTidy = list.length > 1;
+  if (list.length > 1) {
+    const same = tidy.some((t, i) => t !== base[i].replace(/_+/g, ' ').trim());
+    const r = await dialog({
+      title: 'LUT ' + list.length + '개 추가', msg: '넣을 그룹을 고르거나 새로 입력하세요. 비워 두면 ' + NOGROUP + '로 들어가요.', ok: '추가',
+      body: groupBody('', (same ? `<label class="ck"><input type="checkbox" id="dlgTidy" checked>긴 공통 이름 줄이기</label>` : '') +
+        `<ul>${tidy.slice(0, 12).map((t, i) => `<li data-i="${i}">${esc(t)}</li>`).join('')}${list.length > 12 ? '<li>…</li>' : ''}</ul>`),
+      onOpen: b => { pickGroup(b); const ck = b.querySelector('#dlgTidy'); if (ck) ck.onchange = () => b.querySelectorAll('li[data-i]').forEach(li => { li.textContent = ck.checked ? tidy[+li.dataset.i] : base[+li.dataset.i]; }); },
+      onOk: b => ({ g: b.querySelector('#dlgIn').value.trim(), t: !b.querySelector('#dlgTidy') || b.querySelector('#dlgTidy').checked })
+    });
+    if (!r) return;
+    group = r.g; useTidy = r.t;
+  }
+  await Store.ready;
+  const added = [], failed = [];
+  for (let i = 0; i < list.length; i++) {
+    const f = list[i];
+    if (list.length > 1) busy(true, 'LUT 추가 중 ' + (i + 1) + ' / ' + list.length, (i + 0.5) / list.length);
+    const name = ((useTidy ? tidy[i] : base[i].replace(/_+/g, ' ').trim()) || 'LUT').slice(0, 60);
+    try {
+      const isPng = /\.png$/i.test(f.name) || f.type === 'image/png';
+      const text = isPng ? await haldToCube(f) : await f.text();
+      const tmp = 'tmp-' + Date.now() + '-' + i;
+      const info = await call({ type: 'lut', key: tmp, text });
+      const fs = detectSpace(f.name), space = fs !== '709' ? fs : detectSpace(info.title || '');
+      const dup = st.luts.find(l => l.size === f.size && (l.name === name || l.name === base[i]));
+      let rec = dup;
+      if (!dup) {
+        try { rec = await Store.saveLut(name, text, f.size, space, group); st.luts.push(rec); }
+        catch (err) { rec = { id: tmp, name, where: 'tmp', space, group }; failed.push(name + ' (보관함 저장 실패)'); }
+      }
+      if (rec.id !== tmp) { await call({ type: 'lutMove', from: tmp, to: rec.id }); }
+      st.lutLoaded.add(rec.id);
+      added.push(rec);
+    } catch (err) { failed.push(f.name + ': ' + err.message); }
+  }
+  busy(false);
+  if (added.length) {
+    const first = added[0];
+    st.closedG.delete(first.group || '');
+    st.P.lut = { id: first.id, name: first.name, where: first.where, space: first.space || '709' };
+    st.P.lutSpace = first.space || '709'; st.P.lutAmt = 100; st.modified = true;
+    commit(); syncUI(); schedule();
+    const sp = first.space && first.space !== '709' ? ' · 입력 방식: ' + $('lutSpace').querySelector(`option[value="${first.space}"]`).textContent : '';
+    toast(added.length === 1 ? '"' + first.name + '" LUT를 추가하고 적용했어요' + sp : 'LUT ' + added.length + '개를 ' + (group || NOGROUP) + ' 그룹에 추가했어요' + sp, 5000);
+  }
+  if (failed.length) setTimeout(() => toast('추가하지 못한 파일: ' + failed.slice(0, 3).join(', ') + (failed.length > 3 ? ' 외 ' + (failed.length - 3) + '개' : ''), 6000), added.length ? 5200 : 0);
 };
-async function deleteLut(l) {
+async function deleteLut(l, quiet) {
   try {
     await Store.deleteLut(l);
     st.luts = st.luts.filter(x => x !== l);
     if (st.P.lut && st.P.lut.id === l.id) { st.P.lut = null; commit(); schedule(); }
     call({ type: 'lut', key: l.id, drop: true }); st.lutLoaded.delete(l.id);
-    syncUI(); refreshThumbs(); toast('LUT를 지웠어요.');
-  } catch (e) { toast('지우지 못했어요: ' + e.message); }
+    if (!quiet) { syncUI(); refreshThumbs(); toast('LUT를 지웠어요.'); }
+    return true;
+  } catch (e) { toast('지우지 못했어요: ' + e.message); return false; }
 }
 
 /* ---------- 저장소: 내 계정(db+assets) 또는 이 브라우저(IndexedDB) ---------- */
@@ -658,11 +817,13 @@ const Store = {
     if (this.mode === 'cloud') await this.col.doc(id).delete();
     else await idbDo('readwrite', s => s.delete(id));
   },
-  async setLutSpace(l, space) {
-    if (this.mode === 'cloud') await this.col.doc(l.doc).update({ space });
-    else if (this.mode === 'local') { const r = await idbDo('readonly', s => s.get(l.doc)); if (r) { r.space = space; await idbDo('readwrite', s => s.put(r)); } }
+  async updateLut(l, patch) {
+    if (l.where === 'tmp') return;
+    if (this.mode === 'cloud') await this.col.doc(l.doc).update(patch);
+    else if (this.mode === 'local') { const r = await idbDo('readonly', s => s.get(l.doc)); if (r) { Object.assign(r, patch); await idbDo('readwrite', s => s.put(r)); } }
+    else throw new Error('저장소를 쓸 수 없어요');
   },
-  async saveLut(name, text, size, space) {
+  async saveLut(name, text, size, space, group) {
     let id, where;
     if (this.mode === 'cloud' && this.assets) {
       const up = await this.assets.upload(new Blob([text], { type: 'text/plain' }), { type: 'text/plain' });
@@ -671,11 +832,11 @@ const Store = {
       id = 'lt-' + rid(); where = 'idb';
       await idbDo('readwrite', s => s.put({ k: 'txt:' + id, text }));
     }
-    const rec = { kind: 'lut', name, ref: id, where, size, space: space || '709', at: Date.now() };
+    const rec = { kind: 'lut', name, ref: id, where, size, space: space || '709', group: group || '', at: Date.now() };
     const docId = 'l-' + id.slice(0, 40);
     if (this.mode === 'cloud') await this.col.doc(docId).set(rec);
     else await idbDo('readwrite', s => s.put(Object.assign({ k: docId }, rec)));
-    return { id, name, where, size, space: rec.space, doc: docId };
+    return { id, name, where, size, space: rec.space, group: rec.group, doc: docId };
   },
   async lutText(ref) {
     if (ref.where === 'asset') { const r = await fetch('/_blob/' + ref.id); if (!r.ok) throw new Error('LUT 파일 없음'); return r.text(); }
@@ -683,6 +844,7 @@ const Store = {
     throw new Error('LUT 파일 없음');
   },
   async deleteLut(l) {
+    if (l.where === 'tmp') return;
     if (this.mode === 'cloud') await this.col.doc(l.doc).delete(); else await idbDo('readwrite', s => s.delete(l.doc));
     if (l.where === 'asset' && this.assets) { try { await this.assets.delete(l.id); } catch (e) { } }
     if (l.where === 'idb') { try { await idbDo('readwrite', s => s.delete('txt:' + l.id)); } catch (e) { } }
@@ -693,7 +855,7 @@ Store.ready = Store.init().then(async () => {
   try {
     const rows = await Store.list();
     st.user = rows.filter(r => r.kind === 'preset').sort((a, b) => a.at - b.at).map(r => ({ id: r.doc || r.k, name: r.name, P: r.P, user: true }));
-    st.luts = rows.filter(r => r.kind === 'lut').sort((a, b) => a.at - b.at).map(r => ({ id: r.ref, name: r.name, where: r.where, size: r.size, space: r.space || '709', doc: r.doc || r.k }));
+    st.luts = rows.filter(r => r.kind === 'lut').sort((a, b) => a.at - b.at).map(r => ({ id: r.ref, name: r.name, where: r.where, size: r.size, space: r.space || '709', group: r.group || '', doc: r.doc || r.k }));
   } catch (e) { toast('저장된 프리셋을 불러오지 못했어요.'); }
   renderStrip(); syncUI();
 });
@@ -901,7 +1063,7 @@ $('bkOut').onclick = async () => {
   const dl = await getDl(); if (!dl) return;
   try {
     const luts = [];
-    for (const l of st.luts) { try { luts.push({ id: l.id, name: l.name, space: l.space, text: await Store.lutText(l) }); } catch (e) { } }
+    for (const l of st.luts) { try { luts.push({ id: l.id, name: l.name, space: l.space, group: l.group || '', text: await Store.lutText(l) }); } catch (e) { } }
     const data = JSON.stringify({ app: 'raw-color-lab', v: 1, presets: st.user.map(p => ({ name: p.name, P: p.P })), luts });
     const ok = await saveFile(dl, 'raw-color-presets.json', data, 'application/json', '프리셋 ' + st.user.length + '개, LUT ' + luts.length + '개 백업');
     if (ok && dl !== 'native') toast('프리셋 ' + st.user.length + '개, LUT ' + luts.length + '개를 백업했어요.');
@@ -918,7 +1080,7 @@ async function importBackup(f) {
       if (typeof l.text !== 'string' || typeof l.name !== 'string') continue;
       try { await call({ type: 'lut', key: 'chk', text: l.text }); } catch (err) { continue; }
       const dup = st.luts.find(x => x.name === l.name);
-      const rec = dup || await Store.saveLut(l.name.slice(0, 60), l.text, l.text.length, l.space);
+      const rec = dup || await Store.saveLut(l.name.slice(0, 60), l.text, l.text.length, l.space, typeof l.group === 'string' ? l.group.slice(0, 30) : '');
       if (!dup) { st.luts.push(rec); nl++; }
       map[l.id] = { id: rec.id, name: rec.name, where: rec.where, space: rec.space };
     }

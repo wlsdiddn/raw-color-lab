@@ -440,6 +440,9 @@ self.onmessage = async ev => {
       const L = parseCube(m.text);
       S.luts.set(m.key, L);
       reply(id, { ok: true, N: L.N, kind: L.kind, title: L.title });
+    } else if (m.type === 'lutMove') {
+      if (S.luts.has(m.from)) { S.luts.set(m.to, S.luts.get(m.from)); S.luts.delete(m.from); }
+      reply(id, { ok: true });
     } else if (m.type === 'hasLut') {
       reply(id, { has: S.luts.has(m.key) });
     } else if (m.type === 'cube') {

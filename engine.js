@@ -65,21 +65,8 @@ function ccurve(d, g, p) {
   return d < p ? p * Math.pow(d / p, g) : 1 - (1 - p) * Math.pow((1 - d) / (1 - p), g);
 }
 
-function defaults() {
-  const hsl = {};
-  for (const h of HUES) hsl[h] = [0, 0, 0];
-  return { ev: 0, contrast: 0, highlights: 0, shadows: 0, whites: 0, blacks: 0, fade: 0,
-    temp: 0, tint: 0, sat: 0, vib: 0, hsl,
-    split: { sh: 200, sa: 0, mh: 30, ma: 0, hh: 40, ha: 0, bal: 0 },
-    vignette: 0, grain: 0, bw: false, lut: null, lutAmt: 100, lutSpace: '709', curve: null };
-}
-function norm(P) {
-  const d = defaults();
-  const o = Object.assign(d, P || {});
-  o.hsl = Object.assign(defaults().hsl, (P && P.hsl) || {});
-  o.split = Object.assign(defaults().split, (P && P.split) || {});
-  return o;
-}
+importScripts(new URL('look.js', self.location.href).href);
+const norm = self.LOOK.norm;
 
 /* ---------- 1D 톤 ---------- */
 function tone(d, P) {
@@ -283,11 +270,17 @@ function processRows(buf, P, lut, out, y0, y1, T, D, ident) {
   const o = [0, 0, 0];
   const NG = D ? Math.round(Math.cbrt(D.length / 3)) : N3, NN = NG - 1;
   let seed = 12345 + y0;
+  const GY = P._gy, GX = P._gx;
   for (let y = y0; y < y1; y++) {
     const dy = (y + 0.5) / h * 2 - 1;
     let si = y * w * 3, di = (y - y0) * w * 4;
+    const gyv = GY ? GY[y] : 1;
     for (let x = 0; x < w; x++, si += 3, di += 4) {
-      let r = t0[data[si] >> 2], g = t1[data[si + 1] >> 2], b = t2[data[si + 2] >> 2];
+      let r, g, b;
+      const gn = GX ? GX[x] : gyv;
+      if (gn !== 1) {
+        r = t0[Math.min(65535, data[si] * gn) >> 2]; g = t1[Math.min(65535, data[si + 1] * gn) >> 2]; b = t2[Math.min(65535, data[si + 2] * gn) >> 2];
+      } else { r = t0[data[si] >> 2]; g = t1[data[si + 1] >> 2]; b = t2[data[si + 2] >> 2]; }
       if (!ident) { trilinear(D, NG, r * NN, g * NN, b * NN, o); r = o[0]; g = o[1]; b = o[2]; }
       if (vig) {
         const dx = (x + 0.5) / w * 2 - 1;
@@ -312,8 +305,25 @@ function processRows(buf, P, lut, out, y0, y1, T, D, ident) {
     }
   }
 }
+/* 하늘 살리기: 위쪽을 부드럽게 어둡게 (사진 방향을 따라감) */
+function gradArrays(P, buf) {
+  P._gy = P._gx = null;
+  const G = P.grad; if (!G || !G.amt) return;
+  const rot = ((G.rot || 0) % 360 + 360) % 360, alongX = rot === 90 || rot === 270, n = alongX ? buf.w : buf.h;
+  const pos = (G.pos == null ? 40 : G.pos) / 100, soft = Math.max(0.03, (G.soft == null ? 40 : G.soft) / 100);
+  const ev = -G.amt / 100 * 1.6, pw = buf.mode === 'raw' ? 1 : 1 / 2.2;
+  const a = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    let f = (i + 0.5) / n;
+    if (rot === 180 || rot === 270) f = 1 - f;
+    const wt = 1 - sstep(pos - soft / 2, pos + soft / 2, f);
+    a[i] = Math.pow(2, ev * wt * pw);
+  }
+  if (alongX) P._gx = a; else P._gy = a;
+}
 function render(buf, Praw, onProgress) {
   const { P, lut } = prep(Praw);
+  gradArrays(P, buf);
   const T = build1D(buf.mode, P);
   const ident = colorIsIdentity(P, lut);
   const D = ident ? null : build3D(P, lut, P._log ? 41 : N3, buf.mode);
@@ -416,7 +426,118 @@ async function encodeJpeg(rgba, w, h, q, forceJs) {
   return self.jpegEncode({ data: rgba, width: w, height: h }, q).data;
 }
 
+/* ---------- 자르기·회전 ---------- */
+function geoActive(g, frameOnly) { return g && ((g.rot || 0) % 360 || g.ang || (!frameOnly && g.crop)); }
+function applyGeo(src, w, h, g, frameOnly) {
+  if (!geoActive(g, frameOnly)) return { buf: src, w, h };
+  const rot = ((g.rot || 0) % 360 + 360) % 360, ang = g.ang || 0, cr = (!frameOnly && g.crop) || null;
+  const W = rot % 180 ? h : w, H = rot % 180 ? w : h;
+  const a = ang * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), ac = Math.abs(c), as = Math.abs(s);
+  const sc = ang ? Math.max((W * ac + H * as) / W, (W * as + H * ac) / H) : 1;
+  const x0 = cr ? Math.round(cr[0] * W) : 0, y0 = cr ? Math.round(cr[1] * H) : 0;
+  const ow = Math.max(1, Math.min(W - x0, Math.round(cr ? cr[2] * W : W))), oh = Math.max(1, Math.min(H - y0, Math.round(cr ? cr[3] * H : H)));
+  const out = new Uint8ClampedArray(ow * oh * 4);
+  const cx = W / 2, cy = H / 2, ic = c / sc, is = s / sc;
+  const toSrc = rot === 0 ? (u, v) => [u, v] : rot === 90 ? (u, v) => [v, h - u] : rot === 180 ? (u, v) => [w - u, h - v] : (u, v) => [w - v, u];
+  if (!ang) {
+    for (let oy = 0; oy < oh; oy++) {
+      let di = oy * ow * 4;
+      for (let ox = 0; ox < ow; ox++, di += 4) {
+        const p = toSrc(x0 + ox + 0.5, y0 + oy + 0.5);
+        const sx = Math.min(w - 1, Math.max(0, Math.floor(p[0]))), sy = Math.min(h - 1, Math.max(0, Math.floor(p[1])));
+        const si = (sy * w + sx) * 4;
+        out[di] = src[si]; out[di + 1] = src[si + 1]; out[di + 2] = src[si + 2]; out[di + 3] = 255;
+      }
+    }
+    return { buf: out, w: ow, h: oh };
+  }
+  const W1 = w - 1, H1 = h - 1;
+  for (let oy = 0; oy < oh; oy++) {
+    const fy = y0 + oy + 0.5 - cy;
+    let di = oy * ow * 4;
+    for (let ox = 0; ox < ow; ox++, di += 4) {
+      const fx = x0 + ox + 0.5 - cx;
+      const p = toSrc(fx * ic + fy * is + cx, -fx * is + fy * ic + cy);
+      let sx = p[0] - 0.5, sy = p[1] - 0.5;
+      if (sx < 0) sx = 0; else if (sx > W1) sx = W1;
+      if (sy < 0) sy = 0; else if (sy > H1) sy = H1;
+      let ix = sx | 0, iy = sy | 0; if (ix >= W1) ix = W1 - 1; if (iy >= H1) iy = H1 - 1;
+      const dx = sx - ix, dy = sy - iy, i00 = (iy * w + ix) * 4, i10 = i00 + 4, i01 = i00 + w * 4, i11 = i01 + 4;
+      for (let k = 0; k < 3; k++) {
+        const t = src[i00 + k] + (src[i10 + k] - src[i00 + k]) * dx, b = src[i01 + k] + (src[i11 + k] - src[i01 + k]) * dx;
+        out[di + k] = t + (b - t) * dy;
+      }
+      out[di + 3] = 255;
+    }
+  }
+  return { buf: out, w: ow, h: oh };
+}
+
+/* ---------- 테두리 ---------- */
+function addFrame(img, fr) {
+  if (!fr || !fr.kind) return img;
+  const { buf, w, h } = img, L = Math.max(w, h);
+  const b = Math.round(L * 0.028), info = fr.kind === 'info' && fr.lines && fr.lines.length;
+  const bb = info ? Math.round(L * 0.075) : b;
+  const W = w + b * 2, H = h + b + bb;
+  const out = new Uint8ClampedArray(W * H * 4).fill(255);
+  for (let y = 0; y < h; y++) out.set(buf.subarray(y * w * 4, (y + 1) * w * 4), ((y + b) * W + b) * 4);
+  if (info && typeof OffscreenCanvas !== 'undefined') {
+    try {
+      const c = new OffscreenCanvas(W, bb), x = c.getContext('2d');
+      x.fillStyle = '#fff'; x.fillRect(0, 0, W, bb);
+      x.textAlign = 'center'; x.textBaseline = 'middle';
+      const s1 = Math.round(bb * 0.24), s2 = Math.round(bb * 0.19);
+      x.fillStyle = '#1c1c1c'; x.font = '600 ' + s1 + 'px "Helvetica Neue", Helvetica, Arial, sans-serif';
+      x.fillText(fr.lines[0] || '', W / 2, bb * (fr.lines[1] ? 0.4 : 0.5), W * 0.9);
+      if (fr.lines[1]) { x.fillStyle = '#777'; x.font = '400 ' + s2 + 'px "Helvetica Neue", Helvetica, Arial, sans-serif'; x.fillText(fr.lines[1], W / 2, bb * 0.72, W * 0.9); }
+      out.set(x.getImageData(0, 0, W, bb).data, (H - bb) * W * 4);
+    } catch (e) { /* 글자를 못 그리면 흰 테두리만 */ }
+  }
+  return { buf: out, w: W, h: H };
+}
+
+/* ---------- 자동 보정 ---------- */
+function autoAdjust(src) {
+  const b = downscale(src, 320), d = b.data, n = d.length / 3, raw = b.mode === 'raw';
+  const Ys = new Float32Array(n), R = new Float32Array(n), G = new Float32Array(n), B = new Float32Array(n);
+  for (let i = 0, j = 0; i < n; i++, j += 3) {
+    let r = d[j] / 65535, g = d[j + 1] / 65535, bl = d[j + 2] / 65535;
+    if (!raw) { r = eotf(r); g = eotf(g); bl = eotf(bl); }
+    R[i] = r; G[i] = g; B[i] = bl; Ys[i] = 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+  }
+  const disp = (x, ev) => raw ? ccurve(oetf(shoulder(x * Math.pow(2, BASE_EV + ev), BASE_K)), BASE_G, BASE_P) : oetf(Math.min(1, x * Math.pow(2, ev)));
+  const mean = ev => { let s = 0; for (let i = 0; i < n; i++) s += disp(Ys[i], ev); return s / n; };
+  let lo = -2, hi = 2.5;
+  for (let k = 0; k < 22; k++) { const m = (lo + hi) / 2; if (mean(m) < 0.44) lo = m; else hi = m; }
+  let ev = (lo + hi) / 2 * 0.8;
+  ev = Math.max(-1.5, Math.min(2, Math.round(ev / 0.05) * 0.05));
+  const dv = new Float32Array(n); for (let i = 0; i < n; i++) dv[i] = disp(Ys[i], ev);
+  const sorted = dv.slice().sort(), q = p => sorted[Math.min(n - 1, Math.floor(p * n))];
+  let clip = 0; for (let i = 0; i < n; i++) if (dv[i] > 0.985) clip++;
+  clip /= n;
+  const cl2 = (v, a, z) => Math.max(a, Math.min(z, Math.round(v)));
+  const hl = -cl2((clip - 0.01) * 1500, 0, 45) || 0;
+  const sh = cl2((0.14 - q(0.1)) * 250, 0, 35);
+  const wh = cl2((0.9 - q(0.995)) * 120, 0, 30);
+  const bl = -cl2((q(0.005) - 0.04) * 300, 0, 25) || 0;
+  let sr = 0, sg = 0, sb = 0, c = 0;
+  for (let i = 0; i < n; i++) {
+    const v = dv[i]; if (v < 0.15 || v > 0.92) continue;
+    const mx = Math.max(R[i], G[i], B[i]), mn = Math.min(R[i], G[i], B[i]);
+    if (mx <= 0 || (mx - mn) / mx > 0.25) continue;
+    sr += R[i]; sg += G[i]; sb += B[i]; c++;
+  }
+  let temp = 0, tint = 0;
+  if (c > n * 0.03 && sr > 0 && sb > 0 && sg > 0) {
+    temp = Math.max(-18, Math.min(18, Math.round(-Math.log2(sr / sb) / 0.9 * 100 * 0.4))) || 0;
+    tint = Math.max(-15, Math.min(15, Math.round(Math.log2(sg / Math.sqrt(sr * sb)) / 0.3 * 100 * 0.4))) || 0;
+  }
+  return { ev: +ev.toFixed(2), hl, sh, wh, bl, temp, tint };
+}
+
 /* ---------- 메시지 ---------- */
+const combineS = (S, geo) => self.LOOK.combine(S || {}, geo ? geo.rot || 0 : 0);
 function reply(id, msg, transfer) { self.postMessage(Object.assign({ id }, msg), transfer || []); }
 self.onmessage = async ev => {
   const m = ev.data, id = m.id;
@@ -429,12 +550,16 @@ self.onmessage = async ev => {
     } else if (m.type === 'render') {
       const b = m.which === 'thumb' ? S.thumb : S.prev;
       if (!b) return reply(id, { error: 'no image' });
-      const out = render(b, m.P);
-      reply(id, { w: b.w, h: b.h, buf: out.buffer }, [out.buffer]);
+      const out = render(b, combineS(m.S, m.geo));
+      const g = applyGeo(out, b.w, b.h, m.geo, m.frameOnly);
+      reply(id, { w: g.w, h: g.h, buf: g.buf.buffer, fw: b.w, fh: b.h }, [g.buf.buffer]);
     } else if (m.type === 'thumbs') {
       const b = S.thumb, res = [], tr = [];
-      for (const P of m.list) { const out = render(b, P); res.push(out.buffer); tr.push(out.buffer); }
+      for (const s of m.list) { const out = render(b, combineS(s, null)); res.push(out.buffer); tr.push(out.buffer); }
       reply(id, { w: b.w, h: b.h, bufs: res }, tr);
+    } else if (m.type === 'auto') {
+      if (!S.prev) return reply(id, { error: 'no image' });
+      reply(id, { A: autoAdjust(S.prev) });
     } else if (m.type === 'lut') {
       if (m.drop) { S.luts.delete(m.key); return reply(id, { ok: true }); }
       const L = parseCube(m.text);
@@ -446,18 +571,24 @@ self.onmessage = async ev => {
     } else if (m.type === 'hasLut') {
       reply(id, { has: S.luts.has(m.key) });
     } else if (m.type === 'cube') {
-      reply(id, { text: makeCube(m.P, m.name) });
+      const P = combineS(m.S, null); P.grad = null;
+      reply(id, { text: makeCube(P, m.name) });
     } else if (m.type === 'export') {
       const src = m.data ? { w: m.w, h: m.h, mode: m.mode, data: m.data } : S.work;
       if (!src) return reply(id, { error: 'no image' });
+      let autoA = null, St = m.S;
+      if (m.auto) { autoA = autoAdjust(src); St = Object.assign({}, St, { A: Object.assign({}, St.A, autoA) }); }
       let last = 0;
-      const out = render(src, m.P, p => { if (p - last > 0.04) { last = p; self.postMessage({ id, progress: p * 0.6 }); } });
+      const out = render(src, combineS(St, m.geo), p => { if (p - last > 0.04) { last = p; self.postMessage({ id, progress: p * 0.55 }); } });
+      self.postMessage({ id, progress: 0.57 });
+      let img = applyGeo(out, src.w, src.h, m.geo, false);
+      img = addFrame(img, m.frame);
       self.postMessage({ id, progress: 0.62 });
-      const bytes = await encodeJpeg(out, src.w, src.h, m.quality || 92, m.forceJs);
-      reply(id, { bytes: bytes.buffer, w: src.w, h: src.h }, [bytes.buffer]);
+      const bytes = await encodeJpeg(img.buf, img.w, img.h, m.quality || 92, m.forceJs);
+      reply(id, { bytes: bytes.buffer, w: img.w, h: img.h, autoA }, [bytes.buffer]);
     }
   } catch (e) {
     reply(id, { error: (e && e.message) || String(e) });
   }
 };
-self.ENGINE = { render, parseCube, makeCube, downscale, build1D, norm, ENC, toSpace, mul3v, S };
+self.ENGINE = { render, parseCube, makeCube, downscale, build1D, norm, ENC, toSpace, mul3v, S, applyGeo, autoAdjust, addFrame };

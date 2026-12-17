@@ -1,6 +1,6 @@
 /* RAW 색감 현상소 — 오프라인 캐시 */
-const CACHE = 'raw-color-lab-v4';
-const FILES = ['./', 'index.html', 'engine.js', 'jpeg-enc.js', 'np3.mjs', 'manifest.webmanifest',
+const CACHE = 'raw-color-lab-v5';
+const FILES = ['./', 'index.html', 'engine.js', 'look.js', 'exif.js', 'zip.js', 'jpeg-enc.js', 'np3.mjs', 'manifest.webmanifest',
   'libraw/index.js', 'libraw/worker.js', 'libraw/libraw.js', 'libraw/libraw.wasm',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-180.png', 'icons/maskable-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });

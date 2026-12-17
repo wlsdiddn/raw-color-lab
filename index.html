@@ -24,7 +24,7 @@
 body[data-tab=adjust]{--tc:var(--adjust)}body[data-tab=photos]{--tc:var(--photos)}body[data-tab=more]{--tc:var(--more)}body.cropping{--tc:var(--crop)}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Pretendard Variable",Pretendard,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;overflow:hidden;height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr);-webkit-tap-highlight-color:transparent;letter-spacing:-.01em}
+body{margin:0;word-break:keep-all;overflow-wrap:break-word;background:var(--bg);color:var(--ink);font:15px/1.5 "Pretendard Variable",Pretendard,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;overflow:hidden;height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr);-webkit-tap-highlight-color:transparent;letter-spacing:-.01em}
 button,input,select,textarea{font:inherit;color:inherit;letter-spacing:inherit}
 button{cursor:pointer;border:0;background:none;padding:0}
 [hidden]{display:none!important}
@@ -269,6 +269,8 @@ textarea{width:100%;border:1px solid var(--s4);border-radius:12px;padding:10px 1
 #dlgBody details summary{cursor:pointer;color:var(--mute)}
 #toast{position:fixed;left:50%;top:calc(58px + env(safe-area-inset-top,0px));transform:translateX(-50%);background:rgba(243,242,238,.96);color:#111216;padding:11px 16px;border-radius:14px;font-size:14px;font-weight:600;max-width:min(92vw,520px);z-index:40;display:none;box-shadow:0 10px 30px rgba(0,0,0,.4)}
 #toast.on{display:block}
+.sn,.k{display:inline-block;max-width:100%;vertical-align:top}
+.note,.help li,.desc,#tip,#toast,.mi small,.ck small,#rdNote,#dlgMsg,#shNote{text-wrap:pretty}
 .qi{display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;margin-left:5px;font-size:10.5px;font-weight:800;color:var(--dim);border:1.5px solid var(--s4);vertical-align:1px;line-height:1}
 label[data-tipk]:hover .qi,label[data-tipk].tipon .qi{color:var(--tc);border-color:var(--tc)}
 #tip{position:fixed;z-index:35;width:min(300px,calc(100vw - 24px));background:#26272e;border:1px solid color-mix(in srgb,var(--tc) 45%,var(--s4));border-radius:14px;padding:12px 14px;box-shadow:0 14px 34px rgba(0,0,0,.55);font-size:13.5px;line-height:1.5;color:#e6e6ea;pointer-events:none}
@@ -514,6 +516,29 @@ label[data-tipk]:hover .qi,label[data-tipk].tipon .qi{color:var(--tc);border-col
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const { norm, normA, adefaults, lerpP, geoOf, clone } = self.LOOK;
+/* 한국어 줄바꿈: 문장·괄호·'·' 묶음은 통째로 다음 줄로, 단어는 쪼개지 않음 */
+function bk(el) {
+  if (!el) return;
+  const src = [...el.childNodes]; if (!src.length) return;
+  el.textContent = '';
+  let sn = null, k = null, sp = false;
+  const newSn = () => { sn = document.createElement('span'); sn.className = 'sn'; if (el.childNodes.length) el.append(' '); el.append(sn); k = null; };
+  const newK = () => { if (!sn) newSn(); k = document.createElement('span'); k.className = 'k'; if (sn.childNodes.length) sn.append(' '); sn.append(k); };
+  const put = (x, space) => { if (!k) newK(); else if (space && k.childNodes.length) k.append(' '); k.append(x); };
+  for (const n of src) {
+    if (n.nodeType !== 3) { put(n, sp); sp = false; continue; }
+    const t = n.textContent.replace(/([^\s(（])([(（])/g, '$1 $2'); if (!t.trim()) { sp = sp || /\s/.test(t); continue; }
+    if (/^\s/.test(t)) sp = true;
+    for (const w of t.trim().split(/\s+/)) {
+      if (/^[(（]/.test(w) || /^[·—→]/.test(w)) { if (k && k.childNodes.length) { k = null; sp = false; } }
+      put(w, sp); sp = true;
+      if (/[.!?。]$/.test(w) && !/^\.+$/.test(w)) { sn = null; k = null; }
+      else if (/[)）]$/.test(w)) k = null;
+    }
+    sp = /\s$/.test(t);
+  }
+}
+const bkAll = root => { for (const el of (root || document).querySelectorAll('.note,.help li,.mi small,.ck small')) bk(el); };
 const HUES = [['red','빨강','#e5484d'],['orange','주황','#f08a24'],['yellow','노랑','#e3bf2f'],['green','초록','#46a758'],['aqua','청록','#2fb8b0'],['blue','파랑','#3e7be6'],['purple','보라','#8e4ec6'],['magenta','자홍','#d6409f']];
 const RAW_EXT = ['arw','srf','sr2','dng','cr2','cr3','crw','nef','nrw','raf','orf','rw2','pef','srw','3fr','iiq','x3f','rwl','erf','mef','mos','kdc','dcr'];
 const DEC = { outputBps: 16, gamm: [1, 1], noAutoBright: true, useCameraWb: true, outputColor: 1, highlight: 0, userQual: 3 };
@@ -573,7 +598,7 @@ const call = (m, tr, prog) => new Promise((res, rej) => { const id = ++nid; wait
 
 /* ---------- 알림 ---------- */
 let tT;
-function toast(t, ms) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(tT); tT = setTimeout(() => el.classList.remove('on'), ms || 3600); }
+function toast(t, ms) { const el = $('toast'); el.textContent = t; bk(el); el.classList.add('on'); clearTimeout(tT); tT = setTimeout(() => el.classList.remove('on'), ms || 3600); }
 function busy(on, txt, p) {
   $('busy').classList.toggle('on', !!on);
   if (txt) $('busyTxt').textContent = txt;
@@ -583,9 +608,10 @@ function busy(on, txt, p) {
 let dlgDone = null;
 function dialog({ title, msg = '', body = '', ok = '확인', cancel = '취소', onOpen, onOk }) {
   if (dlgDone) dlgDone(false);
-  $('dlgT').textContent = title; $('dlgMsg').textContent = msg; $('dlgMsg').hidden = !msg;
+  $('dlgT').textContent = title; $('dlgMsg').textContent = msg; bk($('dlgMsg')); $('dlgMsg').hidden = !msg;
   $('dlgBody').innerHTML = body; $('dlgOk').textContent = ok; $('dlgNo').textContent = cancel;
   $('dlg').classList.add('on');
+  bkAll($('dlgBody'));
   if (onOpen) onOpen($('dlgBody'));
   const first = $('dlgBody').querySelector('input[type=text]');
   (first || $('dlgOk')).focus(); if (first) first.select();
@@ -708,6 +734,7 @@ let tipFor = null, tipT = null;
 function showTip(lab) {
   const d = TIPS[lab.dataset.tipk]; if (!d) return;
     tipEl.innerHTML = `<b>${esc(d.t)}</b><p>${esc(d.w)}</p><ul>${d.up ? `<li><em>올리면</em><span>${esc(d.up)}</span></li>` : ''}${d.dn ? `<li><em>내리면</em><span>${esc(d.dn)}</span></li>` : ''}</ul>${d.tip ? `<p class="tp">${esc(d.tip)}</p>` : ''}`;
+  for (const x of tipEl.querySelectorAll('p,li span')) bk(x);
   tipEl.hidden = false;
   const r = lab.getBoundingClientRect(), W = tipEl.offsetWidth, H = tipEl.offsetHeight;
   const x = Math.max(12, Math.min(innerWidth - W - 12, r.left - 4));
@@ -777,7 +804,7 @@ function syncUI() {
   const pr = allPresets().find(p => p.id === st.active);
   const nm = pr ? pr.name : '직접 만든 색감';
   $('look').textContent = nm + (st.modified && pr ? ' · 수정됨' : '') + (st.amt < 100 ? ' · ' + st.amt + '%' : '');
-  $('lookDesc').innerHTML = pr ? `<b>${esc(pr.name)}</b> — ${esc(pr.desc || (pr.group ? pr.group : '내 색감'))}${st.modified ? ' (수정됨)' : ''}` : '<b>직접 만든 색감</b> — 마음에 들면 \'내 색감\'으로 저장하세요';
+  $('lookDesc').innerHTML = pr ? `<b>${esc(pr.name)}</b> — ${esc(pr.desc || (pr.group ? pr.group : '내 색감'))}${st.modified ? ' (수정됨)' : ''}` : '<b>직접 만든 색감</b> — 마음에 들면 \'내 색감\'으로 저장하세요'; bk($('lookDesc'));
   for (const el of document.querySelectorAll('.pc')) el.classList.toggle('on', el.dataset.id === st.active);
   $('cropTab').classList.toggle('mark', !!(st.A.crop || st.A.ang || st.A.rot));
   renderLutChips();
@@ -1669,7 +1696,7 @@ function openSheet(scope) {
   if (!opts.some(o => o[0] === saveSize)) saveSize = 'full';
   $('sizeOpts').innerHTML = opts.map(([v, l, d]) => `<label class="opt"><input type="radio" name="sz" value="${v}"${v === saveSize ? ' checked' : ''}>${l}<small>${d}</small></label>`).join('');
   $('frameOpts').innerHTML = FRAMES.map(([v, l]) => `<button class="ch${v === saveFrame ? ' on' : ''}" role="radio" aria-checked="${v === saveFrame}" data-fr="${v}">${l}</button>`).join('');
-  $('sheet').classList.add('on'); $('doSave').focus();
+  bk($('shNote')); $('sheet').classList.add('on'); $('doSave').focus();
 }
 $('saveBtn').onclick = () => openSheet();
 $('saveAll').onclick = () => openSheet('all');
@@ -1704,7 +1731,7 @@ function offer(files, o) {
   readyFiles = files;
   const one = files.length === 1;
   $('rdTitle').textContent = o.title || (one ? '파일이 준비됐어요' : '사진 ' + files.length + '장이 준비됐어요');
-  $('rdNote').textContent = o.note || '';
+  $('rdNote').textContent = o.note || ''; bk($('rdNote'));
   const fl = files.map(f => new File([f.data], f.name, { type: f.mime }));
   const canShare = MOBILE && navigator.canShare && navigator.canShare({ files: fl });
   $('rdShare').hidden = !canShare;
@@ -1973,6 +2000,7 @@ if (!IN_CLAUDE && 'serviceWorker' in navigator && location.protocol === 'https:'
 
 /* ---------- 시작 ---------- */
 function start(data) {
+  bkAll();
   document.body.dataset.ps = WIDE.matches ? 'compact' : 'compact';
   if (data && data.P) { restore({ P: data.P, A: data.A, amt: data.amt, active: data.active ?? st.active, modified: !!data.modified }); }
   syncUI(); renderStrip();

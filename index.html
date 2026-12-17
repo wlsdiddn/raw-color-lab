@@ -708,18 +708,19 @@ $('lutIn').onchange = async e => {
   if (!list.length) return;
   const base = list.map(f => f.name.replace(/\.(cube|png)$/i, ''));
   const tidy = tidyNames(base);
-  let group = '', useTidy = list.length > 1;
+  let group = '', useTidy = list.length > 1, forceSpace = '';
   if (list.length > 1) {
     const same = tidy.some((t, i) => t !== base[i].replace(/_+/g, ' ').trim());
     const r = await dialog({
       title: 'LUT ' + list.length + '개 추가', msg: '넣을 그룹을 고르거나 새로 입력하세요. 비워 두면 ' + NOGROUP + '로 들어가요.', ok: '추가',
-      body: groupBody('', (same ? `<label class="ck"><input type="checkbox" id="dlgTidy" checked>긴 공통 이름 줄이기</label>` : '') +
+      body: groupBody('', `<label class="ck" style="display:block">입력 방식<select id="dlgSpace" class="sel" style="margin-top:6px"><option value="auto">파일 이름으로 자동</option>${$('lutSpace').innerHTML}</select></label>` +
+        (same ? `<label class="ck"><input type="checkbox" id="dlgTidy" checked>긴 공통 이름 줄이기</label>` : '') +
         `<ul>${tidy.slice(0, 12).map((t, i) => `<li data-i="${i}">${esc(t)}</li>`).join('')}${list.length > 12 ? '<li>…</li>' : ''}</ul>`),
       onOpen: b => { pickGroup(b); const ck = b.querySelector('#dlgTidy'); if (ck) ck.onchange = () => b.querySelectorAll('li[data-i]').forEach(li => { li.textContent = ck.checked ? tidy[+li.dataset.i] : base[+li.dataset.i]; }); },
-      onOk: b => ({ g: b.querySelector('#dlgIn').value.trim(), t: !b.querySelector('#dlgTidy') || b.querySelector('#dlgTidy').checked })
+      onOk: b => ({ g: b.querySelector('#dlgIn').value.trim(), t: !b.querySelector('#dlgTidy') || b.querySelector('#dlgTidy').checked, sp: b.querySelector('#dlgSpace').value })
     });
     if (!r) return;
-    group = r.g; useTidy = r.t;
+    group = r.g; useTidy = r.t; forceSpace = r.sp === 'auto' ? '' : r.sp;
   }
   await Store.ready;
   const added = [], failed = [];
@@ -732,7 +733,7 @@ $('lutIn').onchange = async e => {
       const text = isPng ? await haldToCube(f) : await f.text();
       const tmp = 'tmp-' + Date.now() + '-' + i;
       const info = await call({ type: 'lut', key: tmp, text });
-      const fs = detectSpace(f.name), space = fs !== '709' ? fs : detectSpace(info.title || '');
+      const fs = detectSpace(f.name), space = forceSpace || (fs !== '709' ? fs : detectSpace(info.title || ''));
       const dup = st.luts.find(l => l.size === f.size && (l.name === name || l.name === base[i]));
       let rec = dup;
       if (!dup) {

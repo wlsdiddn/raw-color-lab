@@ -1,5 +1,5 @@
 /* RAW 색감 현상소 — 오프라인 캐시 */
-const CACHE = 'raw-color-lab-v3';
+const CACHE = 'raw-color-lab-v4';
 const FILES = ['./', 'index.html', 'engine.js', 'jpeg-enc.js', 'np3.mjs', 'manifest.webmanifest',
   'libraw/index.js', 'libraw/worker.js', 'libraw/libraw.js', 'libraw/libraw.wasm',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-180.png', 'icons/maskable-512.png'];

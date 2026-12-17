@@ -94,6 +94,8 @@ details.sec>summary::after{content:"";width:8px;height:8px;border-right:2px soli
 details[open].sec>summary::after{transform:rotate(-135deg)}
 details.sec[open]>summary{margin-bottom:6px}
 .strip{display:flex;gap:10px;overflow-x:auto;padding:2px 2px 10px;scroll-snap-type:x proximity}
+.pf{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;margin-bottom:8px}
+.pf .ch{flex:none;min-height:34px;font-size:13px;padding:0 12px}
 .pc{flex:none;width:104px;scroll-snap-align:start;text-align:left;position:relative;border-radius:10px;padding:0}
 .pc canvas{width:104px;height:70px;display:block;border-radius:8px;background:#222;object-fit:cover;outline:2px solid transparent;outline-offset:1px}
 .pc span{display:block;font-size:13px;line-height:1.3;margin-top:5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -172,6 +174,7 @@ textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px
 
   <section class="sec" id="presetSec">
     <h2>프리셋 <small id="storeTxt">저장소 확인 중…</small></h2>
+    <div class="chips pf" id="pFilter"></div>
     <div class="strip" id="strip"></div>
     <div class="row2" id="saveRow" hidden>
       <input type="text" id="pName" maxlength="40" placeholder="프리셋 이름 (예: 내 GR 포지티브)" aria-label="프리셋 이름">
@@ -186,7 +189,7 @@ textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px
 
   <details class="sec" id="impSec"><summary>다른 색감 가져오기</summary>
     <p class="note"><b>니콘 Picture Control (.NP3)</b>나 이 앱의 백업 파일(.json)을 프리셋으로 가져와요. NP3의 선명도·명료도는 빠지고 나머지는 비슷하게 옮겨요.</p>
-    <div class="row2"><label class="btn" for="impIn">NP3 · 백업 파일 열기</label><input id="impIn" type="file" accept=".np3,.NP3,.json,application/json,application/octet-stream" hidden></div>
+    <div class="row2"><label class="btn" for="impIn">NP3 · 백업 파일 열기 (여러 개 가능)</label><input id="impIn" type="file" accept=".np3,.NP3,.json,application/json,application/octet-stream" multiple hidden></div>
     <p class="note"><b>소니 크리에이티브 룩 레시피</b>를 그대로 붙여넣으세요. 예: <i>FL | Contrast +3, Highlights -3, Shadows +1, Fade +1, Saturation -2, WB Cloudy A1.5 M0.5</i> — 기본 룩(FL·VV2 등)은 이 앱이 비슷하게 흉내 낸 값이에요.</p>
     <textarea id="sonyTxt" rows="3" placeholder="소니 레시피 텍스트 붙여넣기" aria-label="소니 레시피 텍스트"></textarea>
     <div class="row2"><button class="btn" id="sonyGo">레시피 적용</button><span class="note" id="sonyOut" style="margin:0"></span></div>
@@ -491,8 +494,25 @@ cmp.addEventListener('contextmenu', e => e.preventDefault());
 
 /* ---------- 프리셋 ---------- */
 const allPresets = () => BUILTIN.concat(st.user);
+st.pf = (() => { try { return localStorage.getItem('rcl-pf') || 'all'; } catch (e) { return 'all'; } })();
+const pGroups = () => [...new Set(st.user.map(p => p.group || ''))].sort((a, b) => (a === '') - (b === '') || a.localeCompare(b, 'ko', { numeric: true }));
+function visiblePresets() {
+  const f = st.pf;
+  if (f === 'builtin') return BUILTIN;
+  if (f.startsWith('g:')) { const g = f.slice(2); const l = st.user.filter(p => (p.group || '') === g); return l.length ? l : BUILTIN; }
+  return allPresets();
+}
+function renderFilter() {
+  const gs = pGroups();
+  if (st.pf.startsWith('g:') && !gs.includes(st.pf.slice(2))) st.pf = 'all';
+  const items = [['all', '전체 ' + allPresets().length], ['builtin', '기본']].concat(gs.map(g => ['g:' + g, (g || '내 프리셋') + ' ' + st.user.filter(p => (p.group || '') === g).length]));
+  $('pFilter').hidden = !st.user.length;
+  $('pFilter').innerHTML = items.map(([v, l]) => `<button class="ch${st.pf === v ? ' on' : ''}" data-pf="${esc(v)}">${esc(l)}</button>`).join('');
+}
+$('pFilter').onclick = e => { const b = e.target.closest('[data-pf]'); if (!b) return; st.pf = b.dataset.pf; try { localStorage.setItem('rcl-pf', st.pf); } catch (err) { } renderStrip(); };
 function renderStrip() {
-  const ps = allPresets();
+  renderFilter();
+  const ps = visiblePresets();
   $('strip').innerHTML = ps.map(p => `<button class="pc${p.id === st.active ? ' on' : ''}" data-id="${esc(p.id)}"><canvas width="1" height="1"></canvas><span>${esc(p.name)}</span>${p.user ? `<b class="del" data-del="${esc(p.id)}" role="button" aria-label="${esc(p.name)} 삭제">×</b>` : ''}</button>`).join('');
   $('presetSec').classList.toggle('editing', st.editP);
   $('pEdit').style.display = st.user.length ? '' : 'none';
@@ -505,7 +525,7 @@ async function refreshThumbs() {
   if (thumbBusy) { thumbAgain = true; return; }
   thumbBusy = true;
   try {
-    const ps = allPresets();
+    const ps = visiblePresets();
     for (const p of ps) if (p.P.lut) await ensureLut(p.P.lut);
     const r = await call({ type: 'thumbs', list: ps.map(p => p.P) });
     const cvs = $('strip').querySelectorAll('canvas');
@@ -534,9 +554,10 @@ $('pSave').onclick = async () => {
   $('pSave').disabled = true;
   try {
     await Store.ready;
-    const same = st.user.find(p => p.name === name);
+    const grp = st.pf.startsWith('g:') ? st.pf.slice(2) : '';
+    const same = st.user.find(p => p.name === name && (p.group || '') === grp);
     const P = clone(st.P);
-    const rec = await Store.savePreset(same ? same.id : null, name, P);
+    const rec = await Store.savePreset(same ? same.id : null, name, P, grp);
     if (same) Object.assign(same, rec); else st.user.push(rec);
     st.active = rec.id; st.modified = false; $('saveRow').hidden = true;
     renderStrip(); syncUI();
@@ -806,13 +827,13 @@ const Store = {
     if (this.mode === 'local') return (await idbDo('readonly', s => s.getAll())).filter(r => r.kind);
     return [];
   },
-  async savePreset(id, name, P) {
+  async savePreset(id, name, P, group) {
     id = id || 'p-' + rid();
-    const rec = { kind: 'preset', name, P, at: Date.now() };
+    const rec = { kind: 'preset', name, P, group: group || '', at: Date.now() };
     if (this.mode === 'cloud') await this.col.doc(id).set(rec);
     else if (this.mode === 'local') await idbDo('readwrite', s => s.put(Object.assign({ k: id }, rec)));
     else throw new Error('저장소를 쓸 수 없어요');
-    return { id, name, P, user: true };
+    return { id, name, P, group: rec.group, user: true };
   },
   async deletePreset(id) {
     if (this.mode === 'cloud') await this.col.doc(id).delete();
@@ -855,7 +876,7 @@ Store.ready = Store.init().then(async () => {
   $('storeTxt').textContent = Store.mode === 'cloud' ? '내 계정에 저장 · 기기 간 공유' : Store.mode === 'local' ? '이 기기에 저장' : '저장 불가';
   try {
     const rows = await Store.list();
-    st.user = rows.filter(r => r.kind === 'preset').sort((a, b) => a.at - b.at).map(r => ({ id: r.doc || r.k, name: r.name, P: r.P, user: true }));
+    st.user = rows.filter(r => r.kind === 'preset').sort((a, b) => a.at - b.at).map(r => ({ id: r.doc || r.k, name: r.name, P: r.P, group: r.group || '', user: true }));
     st.luts = rows.filter(r => r.kind === 'lut').sort((a, b) => a.at - b.at).map(r => ({ id: r.ref, name: r.name, where: r.where, size: r.size, space: r.space || '709', group: r.group || '', doc: r.doc || r.k }));
   } catch (e) { toast('저장된 프리셋을 불러오지 못했어요.'); }
   renderStrip(); syncUI();
@@ -1065,7 +1086,7 @@ $('bkOut').onclick = async () => {
   try {
     const luts = [];
     for (const l of st.luts) { try { luts.push({ id: l.id, name: l.name, space: l.space, group: l.group || '', text: await Store.lutText(l) }); } catch (e) { } }
-    const data = JSON.stringify({ app: 'raw-color-lab', v: 1, presets: st.user.map(p => ({ name: p.name, P: p.P })), luts });
+    const data = JSON.stringify({ app: 'raw-color-lab', v: 1, presets: st.user.map(p => ({ name: p.name, group: p.group || '', P: p.P })), luts });
     const ok = await saveFile(dl, 'raw-color-presets.json', data, 'application/json', '프리셋 ' + st.user.length + '개, LUT ' + luts.length + '개 백업');
     if (ok && dl !== 'native') toast('프리셋 ' + st.user.length + '개, LUT ' + luts.length + '개를 백업했어요.');
   } catch (e) { toast('백업하지 못했어요: ' + e.message); }
@@ -1090,7 +1111,7 @@ async function importBackup(f) {
       if (!p || typeof p.name !== 'string' || typeof p.P !== 'object') continue;
       const P = norm(p.P);
       P.lut = p.P.lut && map[p.P.lut.id] ? map[p.P.lut.id] : null;
-      const rec = await Store.savePreset(null, p.name.slice(0, 40), P);
+      const rec = await Store.savePreset(null, p.name.slice(0, 40), P, typeof p.group === 'string' ? p.group.slice(0, 30) : '');
       st.user.push(rec); np++;
     }
     renderStrip(); syncUI(); toast('프리셋 ' + np + '개, LUT ' + nl + '개를 불러왔어요.');
@@ -1099,19 +1120,54 @@ async function importBackup(f) {
 
 /* ---------- 니콘 NP3 · 소니 레시피 가져오기 ---------- */
 $('impIn').onchange = async e => {
-  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-  if (/\.json$/i.test(f.name)) return importBackup(f);
-  try {
-    const { deserialize } = await import('./np3.mjs');
-    const pc = deserialize(new Uint8Array(await f.arrayBuffer()));
-    const P = np3ToP(pc);
-    const name = (pc.name || f.name.replace(/\.np3$/i, '')).slice(0, 40);
-    await Store.ready;
-    const rec = await Store.savePreset(null, name, P);
-    st.user.push(rec); renderStrip(); await applyPreset(rec);
-    toast('니콘 "' + name + '"를 프리셋으로 가져왔어요.' + (pc.clarity || pc.sharpning ? ' (명료도·선명도는 빠졌어요)' : ''), 5000);
-  } catch (err) { toast('NP3 파일을 읽지 못했어요. 니콘 Flexible Color(.NP3) 파일인지 확인해 주세요.', 5000); }
+  const files = [...e.target.files]; e.target.value = ''; if (!files.length) return;
+  const json = files.filter(f => /\.json$/i.test(f.name)), np3 = files.filter(f => !/\.json$/i.test(f.name));
+  for (const f of json) await importBackup(f);
+  if (np3.length) importNP3(np3);
 };
+async function importNP3(files) {
+  let group = '';
+  if (files.length > 1) {
+    const gs = pGroups().filter(Boolean);
+    const r = await dialog({
+      title: '니콘 레시피 ' + files.length + '개 가져오기', msg: '프리셋을 넣을 그룹 이름을 정하세요. 프리셋 위쪽 칸에서 그룹별로 골라 볼 수 있어요.', ok: '가져오기',
+      body: `<input type="text" id="dlgIn" maxlength="30" value="니콘 레시피" aria-label="그룹 이름">` + (gs.length ? `<div class="chips">${gs.map(g => `<button class="ch" data-pick="${esc(g)}">${esc(g)}</button>`).join('')}</div>` : ''),
+      onOpen: pickGroup, onOk: b => b.querySelector('#dlgIn').value.trim()
+    });
+    if (r === false) return;
+    group = r;
+  }
+  const { deserialize } = await import('./np3.mjs');
+  await Store.ready;
+  let ok = 0, upd = 0, empty = 0, bad = 0, first = null, noClar = false;
+  for (let i = 0; i < files.length; i++) {
+    const f = files[i];
+    if (files.length > 1) busy(true, '니콘 레시피 가져오는 중 ' + (i + 1) + ' / ' + files.length, (i + 0.5) / files.length);
+    try {
+      if (f.size > 64 * 1024) throw new Error('too big');
+      const pc = deserialize(new Uint8Array(await f.arrayBuffer()));
+      const P = np3ToP(pc);
+      const has = P.curve || ['contrast', 'highlights', 'shadows', 'whites', 'blacks', 'sat'].some(k => P[k]) || Object.values(P.hsl).some(v => v.some(x => x)) || P.split.sa || P.split.ma || P.split.ha;
+      if (!has) { empty++; continue; }
+      const name = (f.name.replace(/\.np3$/i, '') || pc.name || '니콘 레시피').replace(/_+/g, ' ').trim().slice(0, 40);
+      const same = st.user.find(p => p.name === name && (p.group || '') === group);
+      const rec = await Store.savePreset(same ? same.id : null, name, P, group);
+      if (same) { Object.assign(same, rec); upd++; } else { st.user.push(rec); ok++; }
+      if (pc.clarity || pc.midRangeSharpning) noClar = true;
+      first = first || rec;
+    } catch (err) { bad++; }
+  }
+  busy(false);
+  if (first) {
+    st.pf = 'g:' + group; try { localStorage.setItem('rcl-pf', st.pf); } catch (e) { }
+    renderStrip();
+    if (files.length === 1) await applyPreset(first);
+  }
+  const parts = [];
+  if (ok) parts.push(ok + '개 추가'); if (upd) parts.push(upd + '개 덮어씀');
+  if (empty) parts.push('설정값이 없는 파일 ' + empty + '개 건너뜀'); if (bad) parts.push('읽지 못한 파일 ' + bad + '개');
+  toast(parts.length ? '니콘 레시피: ' + parts.join(', ') + (noClar ? ' (명료도·선명도는 빠졌어요)' : '') : 'NP3 파일을 읽지 못했어요.', 6000);
+}
 function np3ToP(pc) {
   const P = norm({});
   const n = v => +v || 0;
